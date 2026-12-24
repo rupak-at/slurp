@@ -9,13 +9,14 @@ export const VIEWS = {
   tablet: { width: 820, height: 1180, touch: true }, phone: { width: 390, height: 844, touch: true },
   small: { width: 340, height: 640, touch: true }, land: { width: 844, height: 390, touch: true },
 };
-export async function open(browser, name, extra = {}) {
+export async function open(browser, name, extra = {}, before) {
   const { touch, ...viewport } = VIEWS[name];
   const ctx = await browser.newContext({ viewport, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: touch ? 2 : 1, ...extra });
   const page = await ctx.newPage();
   page.errors = [];
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && page.errors.push(m.text()));
   page.on('pageerror', (e) => page.errors.push('PAGEERROR ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
+  if (before) await page.addInitScript(before);
   await page.goto(URL);
   return page;
 }

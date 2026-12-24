@@ -37,7 +37,7 @@ const jobs = {
   async visit() {
     const p = await open(b, 'desktop'); await ready(p); await to(p, await slotY(p, 'stall')); await p.locator('.visit .cta').click(); await p.waitForTimeout(1200); await shot(p, 'ticket');
     ok('ticket appears', /\d+/.test(await p.textContent('.ticket b'))); 
-    await p.locator('.links a').nth(1).click(); await p.waitForTimeout(1900);
+    await p.locator('.links a').nth(1).click(); await p.waitForTimeout(3900);
     ok('nav scrolls to menu', await p.evaluate(() => Math.abs(document.getElementById('menu').getBoundingClientRect().top + 24) < 60 || Math.abs(document.getElementById('menu').getBoundingClientRect().top) < 60)); await p.close();
   },
   async seam() {
@@ -48,7 +48,7 @@ const jobs = {
     const gap = await p.evaluate(() => { let m = 0; const { noodle: { path: q } } = __slurp, a = (q.N - 1) * 3; m = Math.hypot(q.rest[a] - q.rest[0], q.rest[a + 1] - (q.rest[1] - q.L), q.rest[a + 2] - q.rest[2]); return m; });
     ok('noodle ends meet at the seam', gap < 0.12, gap.toFixed(3)); await p.mouse.move(700, 500);
     for (let i = 0; i < 8; i++) { await p.mouse.wheel(0, 140); await p.waitForTimeout(60); } await p.waitForTimeout(900);
-    ok('wheel wraps forward', await p.evaluate(() => scrollY < 1500), 'y=' + await p.evaluate(() => scrollY)); ok('lap counter', (await p.textContent('.lapno')) === 'Bowl 2');
+    ok('wheel wraps forward', await p.evaluate(() => scrollY < 1500), 'y=' + await p.evaluate(() => scrollY)); { const t = await p.textContent('.lapno'), k = await p.evaluate(() => document.querySelectorAll('main > section').length); ok('stop count carries on into the next lap', +t.replace(/\D/g, '') > k, t); ok('second lap changes colours', await p.evaluate(() => getComputedStyle(document.getElementById('laundry')).backgroundColor) === 'rgb(255, 179, 199)'); }
     for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, -140); await p.waitForTimeout(60); } await p.waitForTimeout(900);
     ok('wheel wraps backward', await p.evaluate(() => scrollY > __slurp.S.loop / 2), 'y=' + await p.evaluate(() => scrollY));
     await to(p, loop - 300); for (let i = 0; i < 14; i++) { await p.keyboard.press('ArrowDown'); await p.waitForTimeout(40); } await p.waitForTimeout(800);
@@ -69,6 +69,42 @@ jobs.touch = async () => {
   await to(p, await slotY(p, 'cat', 0.45)); const h = await p.locator('.hold').boundingBox(); await t('touchStart', h.x + 50, h.y + 25); await p.waitForTimeout(1000);
   ok('touch hold slurps', await p.evaluate(() => __slurp.S.power > 0.7)); await shot(p, 'touchslurp'); await t('touchEnd'); await p.close();
 };
+jobs.touchscroll = async () => { // a swipe that starts on the noodle must scroll; a sideways pull must grab
+  const p = await open(b, 'phone'); await ready(p); const c = await p.context().newCDPSession(p);
+  const t = (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const at = () => p.evaluate(() => { const { S, noodle: { live, path: q } } = __slurp, a = q.acts.laundry; let o = a.i0 * 3, d = 1e9; for (let i = a.i0; i <= a.i1; i++) if (Math.abs(live[i * 3]) < d) { d = Math.abs(live[i * 3]); o = i * 3; } return -live[o + 1] * 100 - S.scroll; });
+  await to(p, await slotY(p, 'st-laundry')); let y = await at(); const s0 = await p.evaluate(() => scrollY);
+  await t('touchStart', 195, y); for (let i = 1; i <= 10; i++) { await t('touchMove', 195, y - i * 26); await p.waitForTimeout(16); } await t('touchEnd'); await p.waitForTimeout(700);
+  ok('swipe across the noodle still scrolls', await p.evaluate(() => scrollY) - s0 > 150, 'moved ' + (await p.evaluate(() => scrollY) - s0));
+  await to(p, await slotY(p, 'st-laundry')); y = await at(); await t('touchStart', 195, y); for (let i = 1; i <= 10; i++) { await t('touchMove', 195 + i * 9, y + i * 4); await p.waitForTimeout(16); } await p.waitForTimeout(250);
+  ok('sideways pull grabs it', await p.evaluate(() => __slurp.S.grabbing)); await shot(p, 'touchpull'); await t('touchEnd'); await p.close();
+};
+jobs.sound = async () => {
+  const p = await open(b, 'desktop'); await ready(p); const { ids } = await p.evaluate(() => __slurp.sound.state());
+  const heard = (ms = 450) => p.evaluate(async (ms) => { let m = 0; const e = performance.now() + ms; while (performance.now() < e) { m = Math.max(m, __slurp.sound.peak()); await new Promise((r) => setTimeout(r, 12)); } return m; }, ms);
+  ok('silent until asked', await heard(200) === 0);
+  await p.locator('.snd').click(); const on = await heard(900); ok('sound switches on', on > 0.01, on.toFixed(3));
+  // Pokes, one after another, over the radio
+  const stops = await p.evaluate(() => __slurp.stops.map((s) => s.id)); ok('every stop has a voice', stops.every((s) => ids.includes(s)), `${ids.length}/${stops.length}`);
+  let loud = 0; const mute = [];
+  for (const id of stops) { await p.evaluate((i) => __slurp.sound.poke(i), id); const v = await heard(380); loud = Math.max(loud, v); if (v < 0.03) mute.push(id + v.toFixed(3)); }
+  ok('all stops audible', !mute.length, mute.join(' ')); ok('nothing clips', loud < 0.99, loud.toFixed(2));
+  await to(p, await slotY(p, 'strandA')); await p.waitForTimeout(900); await p.evaluate(() => { const o = __slurp.sound.brush; window.__n = []; __slurp.sound.brush = (x, s) => { window.__n.push(x); o(x, s); }; });
+  const y = await p.evaluate(() => innerHeight / 2); for (let i = 0; i < 14; i++) { await p.mouse.move(150 + i * 85, y + (i % 2 ? 170 : -170), { steps: 5 }); }
+  const n = await p.evaluate(() => window.__n); ok('strumming the noodle plays it', n.length > 5, `${n.length} notes, pitch ${Math.min(...n).toFixed(2)}..${Math.max(...n).toFixed(2)}`);
+  await to(p, await slotY(p, 'cat')); const c = await p.evaluate(() => { const q = __slurp.S.slots.cat; return { x: q.cx, y: q.y + q.h * 0.33 - scrollY }; }); await p.mouse.move(c.x, c.y); await p.waitForTimeout(900);
+  ok('stroking the chef makes it purr', await p.evaluate(() => __slurp.S.pet > 0.7 && __slurp.S.petting === 'cat')); await shot(p, 'pet');
+  await p.mouse.click(c.x, c.y); await p.waitForTimeout(60); ok('poking the chef gets a bite', await p.evaluate(() => __slurp.S.bite > 0.3));
+  await p.locator('.snd').click(); await p.waitForTimeout(2600); const off = await heard(200); ok('sound switches off', off < 0.01, off.toFixed(4)); await p.close();
+};
+jobs.birds = async () => { // grabbing the wire scares the birds
+  const p = await open(b, 'desktop'); await ready(p); await to(p, await slotY(p, 'st-wires'), 1500);
+  const pt = await p.evaluate(() => { const { S, noodle: { live, path: q } } = __slurp, a = q.acts.wires; let o = 0, d = 1e9; for (let i = a.i0; i <= a.i1; i++) if (Math.abs(live[i * 3] + 0.6) < d) { d = Math.abs(live[i * 3] + 0.6); o = i * 3; } return { x: live[o] * 100 + S.w / 2, y: -live[o + 1] * 100 - S.scroll }; });
+  await p.mouse.move(pt.x, pt.y); await p.mouse.down(); await p.mouse.move(pt.x, pt.y + 110, { steps: 8 }); await p.waitForTimeout(900); await shot(p, 'birds'); ok('birds: noodle grabbed', await p.evaluate(() => __slurp.S.grabbing)); await p.mouse.up();
+  await to(p, await slotY(p, 'st-hat'), 1200); const box = await p.locator('#hat .stop-stage').boundingBox(); await p.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.6); await p.waitForTimeout(80); ok('tapping a scene pokes it', await p.evaluate(() => __slurp.S.acts.hat.kick > 0.3)); await p.close();
+};
 const pick = process.argv.slice(2);
-await Promise.all(Object.entries(jobs).filter(([k]) => !pick.length || pick.includes(k)).map(([k, f]) => f().catch((e) => res.push(`FAIL  ${k} threw ${e.message.split('\n')[0]}`))));
+// Three pages at a time: more than that and the GPU, not the site, decides the result
+const queue = Object.entries(jobs).filter(([k]) => !pick.length || pick.includes(k)).sort(([a]) => (a === 'sound' ? -1 : 0));
+await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const [k, f] = queue.shift(); await f().catch((e) => res.push(`FAIL  ${k} threw ${e.message.split('\n')[0]}`)); } }));
 await b.close(); console.log(res.join('\n')); if (res.some((r) => r.startsWith('FAIL'))) process.exitCode = 1;
