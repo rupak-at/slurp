@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "qa": "node qa/matrix.mjs && node qa/walk.mjs && node qa/act.mjs",
-    "qa:perf": "node qa/perf.mjs"
+    "qa:perf": "node qa/perf.mjs",
+    "pictures": "node qa/readme.mjs"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",

@@ -34,7 +34,7 @@ const run = async (v) => {
     const r = await p.evaluate(look, id), n = +(await p.textContent('.lapno')).replace(/\D/g, ''); if (n !== order.indexOf(id) + 1) r.push(`counter says ${n}, expected ${order.indexOf(id) + 1}`);
     if (r.length) bad.push(`${id}: ${r.join(', ')}`);
   }
-  const er = [...new Set(p.errors.filter((e) => !/THREE.Clock/.test(e)))]; if (er.length) bad.push('console: ' + er.slice(0, 3).join(' | '));
+  const er = [...new Set(p.errors.filter((e) => !/THREE.Clock|AudioContext was not allowed/.test(e)))]; if (er.length) bad.push('console: ' + er.slice(0, 3).join(' | '));
   out.push(`${bad.length ? 'FAIL' : 'PASS'}  ${v}: ${ids.length} scenes, ${order.length} stops ${bad.map((x) => '\n        ' + x).join('')}`); await p.close();
 };
 const queue = [...views]; await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await run(queue.shift()); }));

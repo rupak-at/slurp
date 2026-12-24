@@ -3,7 +3,7 @@ import { launch, open, ready } from './lib.mjs';
 const run = async (label, view, extra, throttle) => {
   const b = await launch(), p = await open(b, view, extra), c = await p.context().newCDPSession(p);
   if (throttle) await c.send('Emulation.setCPUThrottlingRate', { rate: throttle });
-  await ready(p); await p.waitForTimeout(500);
+  await ready(p); await p.locator('.snd').click(); await p.waitForTimeout(500);
   const r = await p.evaluate(() => new Promise((res) => {
     const { S, lenis } = __slurp, f = [], T = 16000, seen = new Set(), slow = {}; let last = performance.now(), t0 = last; const cv = document.querySelector('canvas'), px0 = cv.width;
     const go = (t) => {

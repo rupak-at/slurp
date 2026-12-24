@@ -82,8 +82,10 @@ jobs.touchscroll = async () => { // a swipe that starts on the noodle must scrol
 jobs.sound = async () => {
   const p = await open(b, 'desktop'); await ready(p); const { ids } = await p.evaluate(() => __slurp.sound.state());
   const heard = (ms = 450) => p.evaluate(async (ms) => { let m = 0; const e = performance.now() + ms; while (performance.now() < e) { m = Math.max(m, __slurp.sound.peak()); await new Promise((r) => setTimeout(r, 12)); } return m; }, ms);
-  ok('silent until asked', await heard(200) === 0);
-  await p.locator('.snd').click(); const on = await heard(900); ok('sound switches on', on > 0.01, on.toFixed(3));
+  const label = () => p.textContent('.snd');
+  ok('waits for the first touch', await heard(200) === 0 && await label() === 'Tap for sound', await label());
+  await p.mouse.wheel(0, 300); await p.waitForTimeout(300); ok('scrolling alone does not count', await label() === 'Tap for sound', await label());
+  await p.mouse.click(720, 500); const on = await heard(900); ok('any click starts the sound', on > 0.01 && await label() === 'Sound on', on.toFixed(3));
   // Pokes, one after another, over the radio
   const stops = await p.evaluate(() => __slurp.stops.map((s) => s.id)); ok('every stop has a voice', stops.every((s) => ids.includes(s)), `${ids.length}/${stops.length}`);
   let loud = 0; const mute = [];
@@ -95,7 +97,15 @@ jobs.sound = async () => {
   await to(p, await slotY(p, 'cat')); const c = await p.evaluate(() => { const q = __slurp.S.slots.cat; return { x: q.cx, y: q.y + q.h * 0.33 - scrollY }; }); await p.mouse.move(c.x, c.y); await p.waitForTimeout(900);
   ok('stroking the chef makes it purr', await p.evaluate(() => __slurp.S.pet > 0.7 && __slurp.S.petting === 'cat')); await shot(p, 'pet');
   await p.mouse.click(c.x, c.y); await p.waitForTimeout(60); ok('poking the chef gets a bite', await p.evaluate(() => __slurp.S.bite > 0.3));
-  await p.locator('.snd').click(); await p.waitForTimeout(2600); const off = await heard(200); ok('sound switches off', off < 0.01, off.toFixed(4)); await p.close();
+  await p.locator('.snd').click(); await p.waitForTimeout(2600); const off = await heard(200); ok('sound switches off', off < 0.01 && await label() === 'Sound off', off.toFixed(4));
+  await p.reload(); await ready(p); await p.mouse.click(720, 500); await p.waitForTimeout(400); ok('mute is remembered', await heard(300) < 0.001 && await label() === 'Sound off', await label());
+  await p.locator('.snd').click(); const back = await heard(700); ok('and can be undone', back > 0.01 && await label() === 'Sound on', back.toFixed(3)); await p.close();
+};
+jobs.soundways = async () => { // the other ways in: the button itself, a key, a finger
+  const label = (p) => p.textContent('.snd');
+  let p = await open(b, 'desktop'); await ready(p); await p.locator('.snd').click(); await p.waitForTimeout(400); ok('the button starts it, not mutes it', await label(p) === 'Sound on', await label(p)); await p.close();
+  p = await open(b, 'desktop'); await ready(p); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(400); ok('a key starts it', await label(p) === 'Sound on', await label(p)); await p.close();
+  p = await open(b, 'phone'); await ready(p); await p.touchscreen.tap(195, 500); await p.waitForTimeout(400); ok('a tap starts it on a phone', await label(p) === 'Sound on', await label(p)); await p.close();
 };
 jobs.birds = async () => { // grabbing the wire scares the birds
   const p = await open(b, 'desktop'); await ready(p); await to(p, await slotY(p, 'st-wires'), 1500);

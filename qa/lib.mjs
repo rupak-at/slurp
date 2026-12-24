@@ -2,7 +2,8 @@ import { chromium } from 'playwright-core';
 export const URL = process.env.URL || 'http://localhost:4173/?qa';
 export const launch = (angle = 'gl-egl') => chromium.launch({
   executablePath: '/usr/bin/chromium', headless: true,
-  args: [`--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-gpu', '--hide-scrollbars'],
+  args: [`--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-gpu', '--hide-scrollbars',
+    '--autoplay-policy=document-user-activation-required'], // what a first-time visitor gets
 });
 export const VIEWS = {
   desktop: { width: 1440, height: 900 }, wide: { width: 2560, height: 1300 }, laptop: { width: 1180, height: 720 },
