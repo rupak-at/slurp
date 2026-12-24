@@ -12,15 +12,16 @@ const Wave = ({ to }) => (
 );
 
 export function Header({ go }) {
-  const [snd, setSnd] = useState(false), [stop, setStop] = useState(1);
+  const [snd, setSnd] = useState(sound.mode), [stop, setStop] = useState(1);
   useEffect(() => on('stop', setStop), []);
+  useEffect(() => { setSnd(sound.mode); return on('sound', setSnd); }, []);
   const link = (id, label) => <a href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{label}</a>;
   return (
     <header className="bar">
       <a className="pill brand" href="#top" onClick={(e) => { e.preventDefault(); go('top'); }}>Slurp</a>
       <nav className="pill links" aria-label="Main">{link('toppings', 'Toppings')}{link('menu', 'Menu')}{link('visit', 'Find us')}</nav>
       <span className="pill lapno">Stop {stop}</span>
-      <button className="pill snd" type="button" aria-pressed={snd} onClick={() => setSnd(sound.toggle())}>{snd ? 'Sound on' : 'Sound off'}</button>
+      <button className="pill snd" type="button" aria-pressed={snd === 'on'} onClick={() => sound.toggle()}>{{ on: 'Sound on', off: 'Sound off', wait: 'Tap for sound' }[snd]}</button>
     </header>
   );
 }

@@ -1,12 +1,13 @@
 /*
- * Every sound is synthesised, so there is nothing to download. Off until asked for.
+ * Every sound is synthesised, so there is nothing to download. On by default: browsers keep a
+ * page silent until its first click, tap or key, so it starts there. Muting is remembered.
  * Everything pitched sits in C major pentatonic over four slow chords, which is why
  * strumming the noodle, scrolling and poking things always sound good together.
  */
-import { S } from './store.js';
+import { S, emit } from './store.js';
 
 let ctx, dry, wet, meter, noise, beds, timer, step = 0, nextAt = 0;
-let enabled = false, lastBrush = 0, lastNote = -1;
+let want = true, enabled = false, lastBrush = 0, lastNote = -1;
 
 const PENTA = [0, 2, 4, 7, 9];
 const hz = (n) => 261.63 * 2 ** (n / 12);
@@ -141,15 +142,46 @@ const SAY = {
   rope: () => { mew(1.3, 0, 0.2); tone({ type: 'sine', from: 500, to: 900, dur: 0.4, vol: 0.08, at: 0.25, wobble: 40, rate: 9 }); },
 };
 
+const KEY = 'slurp-sound'; // storage can be blocked, for example inside some frames
+try { want = localStorage.getItem(KEY) !== 'off'; } catch { /* keep the default */ }
+
+const mode = () => (!want ? 'off' : enabled ? 'on' : 'wait');
+function begin() {
+  if (enabled || !want) return;
+  enabled = true; nextAt = 0; step = 0; run([0, 2, 4, 7], 0.09, 0.2);
+  clearInterval(timer); timer = setInterval(radio, 200); emit('sound', mode());
+}
+function start() {
+  if (!ctx) { init(); makeBeds(); ctx.addEventListener('statechange', () => ctx.state === 'running' && begin()); }
+  ctx.resume();
+  // Inside a real gesture the browser will say yes, so the thing just clicked can already be heard
+  if (ctx.state === 'running' || navigator.userActivation?.isActive) begin();
+}
+function stop() {
+  enabled = false; clearInterval(timer);
+  if (beds) Object.values(beds).forEach((b) => follow(b, 0));
+}
+const wake = (e) => {
+  if (!want || (enabled && ctx.state === 'running') || e.target.closest?.('.snd')) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive) return; // a scroll, not a tap
+  start();
+};
+
 export const sound = {
   get enabled() { return enabled; },
+  get mode() { return mode(); },
+  /** Listen for the first gesture, and try straight away for browsers that already trust the site. */
+  arm() {
+    ['mousedown', 'pointerup', 'touchend', 'keydown', 'click'].forEach((n) => addEventListener(n, wake, { capture: true, passive: true }));
+    if (want) start();
+  },
   toggle() {
-    if (!ctx) { init(); makeBeds(); }
-    enabled = !enabled;
-    ctx.resume(); clearInterval(timer);
-    if (enabled) { nextAt = 0; step = 0; run([0, 2, 4, 7], 0.09, 0.2); timer = setInterval(radio, 200); }
-    else Object.values(beds).forEach((b) => follow(b, 0));
-    return enabled;
+    if (mode() === 'wait') start();
+    else {
+      want = !want; if (want) start(); else stop();
+      try { localStorage.setItem(KEY, want ? 'on' : 'off'); } catch { /* not remembered, still works */ }
+    }
+    emit('sound', mode());
   },
   /** The noodle is strung like a harp: left is low, right is high. */
   brush(x, speed) {
@@ -179,4 +211,4 @@ export const sound = {
   peak() { if (!meter) return 0; const b = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(b); return Math.max(...b.map(Math.abs)); },
   state: () => ({ ids: Object.keys(SAY), running: ctx?.state }),
 };
-document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : enabled && ctx.resume(); });
+document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : want && ctx.resume(); });
