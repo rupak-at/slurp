@@ -192,7 +192,7 @@ export function Visit({ go }) {
         </div>
         <div className="stall" data-slot="stall" />
       </div>
-      <footer className="front">
+      <footer className="front" data-slot="foot">
         <p>Slurp is a fictional bar. The noodle is real, in a sense.</p>
         <a href="#top" onClick={(e) => { e.preventDefault(); go('top'); }}>Skip back to the start</a>
       </footer>

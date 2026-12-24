@@ -13,7 +13,7 @@ export function buildPath() {
   const pts = [];
   // x, y in px; z and r in world units; text 0..1 = printed section
   const P = (x, y, z = 0, o = {}) =>
-    pts.push({ x: (x - W / 2) / UNIT, y: -y / UNIT, z, r: o.r ?? r0, text: o.text ?? 0 });
+    pts.push({ x: (x - W / 2) / UNIT, y: -y / UNIT, z, r: o.r ?? r0, text: o.text ?? 0, fine: o.fine ?? 0 });
   const mark = {};
 
   // 1. Hero: write the word
@@ -24,7 +24,7 @@ export function buildPath() {
   P(X(2.45), Math.max(word.y * 0.55, Y(2.95)), -0.5, { r: rs });
   SLURP.forEach(([u, v], i) => {
     const t = i / (SLURP.length - 1);
-    if (u < 7.7) P(X(u), Y(v), (-0.62 + 1.1 * t) * (sc / 150), { r: rs });
+    if (u < 7.7) P(X(u), Y(v), (-0.62 + 1.1 * t) * (sc / 150), { r: rs, fine: 1 });
   });
   mark.wordEnd = pts.length;
   const gut = small ? 20 : clamp(W * 0.035, 30, 70);
@@ -89,19 +89,20 @@ export function buildPath() {
 
   // 4. Menu: straight through the bottomless bowl
   const b = q.bowl, exitX = dir > 0 ? W - gut : gut;
+  const stacked = Math.abs(b.cx - W / 2) < W * 0.12; // one-column layout: hug the edge past the list
   P(exitX, q.menu.y - 20, 0);
   P((exitX + b.cx) / 2, b.y - b.h * 0.16, 0.2);
   P(b.cx + b.w * 0.05, b.y + b.h * 0.02, 0.2);
   P(b.cx - b.w * 0.05, b.cy - b.h * 0.12, 0.15);
   P(b.cx, b.cy + b.h * 0.1, 0);
   P(b.cx, b.cy + b.h * 0.42, 0);
-  P(b.cx + b.w * (small ? -0.03 : 0.1), b.y1 + b.h * (small ? 0.0 : 0.08), 0);
+  P(b.cx + b.w * (stacked ? -0.03 : 0.1), b.y1 + b.h * (stacked ? 0.0 : 0.08), 0);
   const cat = q.cat, cs = cat.w / 4.4;
   const cx = (u) => cat.cx + u * cs, cy = (v) => cat.cy - v * cs, k = cs / UNIT;
   // Slip down the gutter the bowl is nearest to, clear of the copy
-  const side = small ? 7 : b.cx > W / 2 ? W - gut * 0.8 : gut * 0.8;
-  if (!small) P((b.cx + side) / 2, (b.y1 + q.chef.y) / 2, 0);
-  else { P(W * 0.3, b.y1 + 34, 0); P(side, b.y1 + 90, 0); }
+  const side = stacked ? (small ? 7 : 15) : b.cx > W / 2 ? W - gut * 0.8 : gut * 0.8;
+  if (!stacked) P((b.cx + side) / 2, (b.y1 + q.chef.y) / 2, 0);
+  else { P(W * 0.3, b.y1 + 34, 0); P(side, b.y1 + 90, 0); P(side, (b.y1 + q.chef.y) / 2, 0); }
   P(side, q.chef.y + 10, 0);
 
   // 5. Chef: into the mouth, out again, down through his bowl
@@ -135,7 +136,7 @@ export function buildPath() {
   P(W + 70, g.y1 + 60, 0);
   const vis = q.visit;
   P(W + 60, vis.y1 - (vis.h * 0.3), 0);
-  P(W - gut * 2, vis.y1 - (small ? 150 : 130), 0, { r: (r0 + rs) / 2 });
+  P(W - gut * 2, q.foot.y1 + (vis.y1 - q.foot.y1) * 0.36, 0, { r: (r0 + rs) / 2 });
   P(X(3.6), L - (small ? 58 : 66), -0.3, { r: rs });
 
   return { ...sample(pts, L / UNIT), mark };
@@ -160,7 +161,7 @@ function sample(pts, L) {
     const steps = clamp(Math.ceil(dist(p1, p2) / 0.03), 8, 160);
     owner.push(dense.length);
     for (let j = 0; j < steps; j++) {
-      const t = j / steps, o = { r: p1.r + (p2.r - p1.r) * (t * t * (3 - 2 * t)), text: Math.min(p1.text, p2.text) };
+      const t = j / steps, o = { r: p1.r + (p2.r - p1.r) * (t * t * (3 - 2 * t)), text: Math.min(p1.text, p2.text), fine: p1.fine };
       for (const c of ['x', 'y', 'z']) {
         const m1 = t12 * ((p1[c] - p0[c]) / t01 - (p2[c] - p0[c]) / (t01 + t12) + (p2[c] - p1[c]) / t12);
         const m2 = t12 * ((p2[c] - p1[c]) / t12 - (p3[c] - p1[c]) / (t12 + t23) + (p3[c] - p2[c]) / t23);
@@ -178,7 +179,7 @@ function sample(pts, L) {
     const a = dense[i], b = dense[i + 1], d = dist(a, b);
     idx[i] = out.length;
     const hidden = a.r < 0.01 && b.r < 0.01;
-    const step = hidden ? 0.6 : clamp(0.36 * Math.max(a.r, 0.05), 0.02, 0.09);
+    const step = hidden ? 0.6 : clamp((a.fine ? 0.17 : 0.36) * Math.max(a.r, 0.05), 0.011, 0.09);
     while (need < d) {
       const t = d ? need / d : 0;
       out.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.r + (b.r - a.r) * t, s + need, a.text]);

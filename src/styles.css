@@ -46,7 +46,8 @@ html.is-grabbing, html.is-grabbing * { cursor: grabbing; user-select: none; -web
 .word { position: absolute; left: 50%; top: 15%; width: min(80vw, calc(var(--vh) * 1.12), 1180px); aspect-ratio: 7.6 / 3.45; transform: translateX(-52%); }
 .word span { opacity: 0; font: 400 100px/1 var(--display); }
 .no-gl .word span { opacity: 1; font-size: min(34vw, 420px); color: var(--chilli); }
-.onsen { position: absolute; left: 50%; bottom: 3%; width: min(calc(var(--vh) * 0.42), 74vw, 430px); aspect-ratio: 1 / 0.92; transform: translateX(-50%); }
+.no-gl .word { display: grid; place-items: center; transform: translateX(-50%); }
+.onsen { position: absolute; left: 50%; bottom: 3%; width: min(calc(var(--vh) * 0.45), 74vw, 470px); aspect-ratio: 1 / 0.92; transform: translateX(-50%); }
 .hero-foot { position: absolute; inset: auto var(--pad) clamp(84px, 13vh, 170px); display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
 .lead { font: 400 clamp(28px, 2.9vw, 46px)/1 var(--display); max-width: 8.5em; }
 .hero-hours { font-weight: 600; text-align: right; margin-right: 5vw; }
@@ -58,7 +59,7 @@ html.is-grabbing, html.is-grabbing * { cursor: grabbing; user-select: none; -web
 .strand { height: clamp(150px, 19vw, 290px); margin-inline: calc(var(--pad) * -1); }
 .strand.tall { height: clamp(300px, 40vw, 620px); }
 .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px 8vw; align-items: end; padding-block: 24px; }
-.big { font-size: clamp(22px, 2.5vw, 38px); line-height: 1.28; font-weight: 500; max-width: 24em; text-wrap: pretty; }
+.big { font-size: clamp(22px, 2.5vw, 38px); line-height: 1.28; font-weight: 500; max-width: 24em; text-wrap: balance; }
 .hint { font: 400 clamp(26px, 2.6vw, 40px)/1.05 var(--display); color: var(--noodle); min-height: 2.2em; display: flex; align-items: flex-end; }
 
 /* Toppings */
@@ -85,17 +86,17 @@ html.is-grabbing, html.is-grabbing * { cursor: grabbing; user-select: none; -web
 
 /* Chef */
 .chef { background: var(--chilli); color: #fff; min-height: max(var(--vh), 720px); padding-block: clamp(120px, 12vh, 170px) clamp(130px, 14vw, 210px); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-.burst { position: absolute; inset: 0; overflow: hidden; }
+.burst { position: absolute; inset: 0; overflow: hidden; mask-image: linear-gradient(transparent, #000 220px); -webkit-mask-image: linear-gradient(transparent, #000 220px); }
 .burst i { position: absolute; left: 50%; top: 48%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax; background: repeating-conic-gradient(#e8482f 0 7.5deg, transparent 7.5deg 15deg); animation: spin 90s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
-.slurpword { position: absolute; inset: clamp(76px, 10vh, 120px) 0 auto; display: flex; justify-content: center; }
-.slurpword span { flex: none; font: 400 clamp(130px, 31vw, 520px)/0.8 var(--display); letter-spacing: -0.03em; color: var(--yolk); transform-origin: 50% 0; white-space: nowrap; }
-.cat { width: min(88vw, 480px, calc(var(--vh) * 0.56)); aspect-ratio: 1 / 1.08; margin-top: 60px; }
+.slurpword { position: relative; align-self: stretch; margin-inline: calc(var(--pad) * -1); display: flex; justify-content: center; font-size: clamp(130px, min(31vw, 38vh), 420px); height: 0.62em; }
+.slurpword span { flex: none; font: 400 1em/0.8 var(--display); letter-spacing: -0.03em; color: var(--yolk); transform-origin: 50% 0; white-space: nowrap; }
+.cat { width: min(88vw, 480px, calc(var(--vh) * 0.56)); aspect-ratio: 1 / 1.08; }
 .chef-ui { display: flex; align-items: center; gap: 28px; margin-top: 10px; }
 .hold, .cta { font: 400 clamp(24px, 2.2vw, 32px)/1 var(--display); padding: 20px 34px 22px; border-radius: 99px; background: var(--yolk); color: var(--nori); border: 4px solid var(--nori); box-shadow: 0 8px 0 var(--nori); transition: translate .12s, box-shadow .12s; white-space: nowrap; user-select: none; -webkit-user-select: none; touch-action: none; }
 .cta { touch-action: manipulation; }
 .hold.on, .hold:active, .cta:active { translate: 0 8px; box-shadow: 0 0 0 var(--nori); }
-.metres { font-weight: 700; min-width: 11em; }
+.metres { font-weight: 700; font-size: 19px; min-width: 11em; }
 .metres b { font: 400 30px/1 var(--display); font-variant-numeric: tabular-nums; }
 
 /* Visit */
@@ -133,11 +134,6 @@ dd { max-width: 25em; }
   body { font-size: 17px; }
   .links { display: none; }
   .brand { margin-right: auto; }
-  .word { width: 84vw; aspect-ratio: 7.6 / 4.5; top: 14%; }
-  .hero-foot { flex-direction: column; align-items: flex-start; inset: calc(14% + 54vw) 50px auto var(--pad); gap: 10px; }
-  .lead { font-size: 32px; }
-  .hero-hours { text-align: left; margin: 0; }
-  .onsen { width: min(calc(var(--vh) * 0.4), 78vw); bottom: 5%; }
   .cols { grid-template-columns: minmax(0, 1fr); }
   .tops h3 { font-size: 25px; }
   .tops p { font-size: 16px; line-height: 1.35; }
@@ -150,13 +146,29 @@ dd { max-width: 25em; }
   .cta { padding-inline: 24px; }
   .ticket-spot, .ticket { width: 122px; }
 }
+/* Upright screens stack the hero: word, copy, cat */
+@media (max-width: 900px) and (orientation: portrait), (max-width: 599px) {
+  .word { width: 84vw; aspect-ratio: 7.6 / 4.5; top: 14%; }
+  .hero-foot { flex-direction: column; align-items: flex-start; inset: calc(14% + 54vw) 50px auto var(--pad); gap: 10px; }
+  .lead { font-size: clamp(30px, 5.4vw, 46px); }
+  .hero-hours { text-align: left; margin: 0; }
+  .onsen { width: min(calc(var(--vh) * 0.4), 78vw, calc(var(--vh) * 0.84 - 54vw - 150px)); bottom: 5%; }
+}
 /* Short landscape screens */
 @media (max-height: 520px) and (min-width: 600px) {
   .word { top: 84px; width: 62vw; height: 230px; aspect-ratio: auto; }
   .onsen { width: 210px; }
   .hero-foot { bottom: 84px; }
+  .hero-hours { max-width: 11em; margin-right: 6vw; }
 }
 @media (prefers-reduced-motion: reduce) {
   .burst i { animation: none; }
   * { transition-duration: 0.01ms !important; }
+}
+@media (max-width: 380px) {
+  .bar { gap: 6px; }
+  .pill { padding-inline: 12px; font-size: 14px; }
+  .brand { font-size: 20px; }
+  .snd { min-width: 88px; }
+  .queue { flex-wrap: wrap; }
 }

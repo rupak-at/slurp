@@ -53,7 +53,7 @@ export const noriGeo = once(() => {
     const g = new THREE.BoxGeometry(1.25, 1.6, 0.05, 14, 14, 1), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.sin(p.getX(i) * 2.1 + dx) * 0.12 + Math.cos(p.getY(i) * 1.7) * 0.08);
     g.computeVertexNormals();
-    return part(g, dx ? '#2F6B4A' : '#23523A', { p: [dx, dx * 0.2, dz], r: [0, 0, rz], gloss: 0.12 });
+    return part(g, dx ? '#2F6B4A' : '#23523A', { p: [dx, dx * 0.2, dz], r: [0, 0, rz] });
   };
   return merge(sheet(0, 0.12, 0.12), sheet(0.26, -0.16, -0.14));
 });
@@ -122,7 +122,7 @@ export const headGeo = once(() => {
   ];
   for (const s of [-1, 1]) {
     out.push(part(ball(16), '#FFB3BE', { p: [0.8 * s, -0.27, 0.82], s: [0.2, 0.12, 0.08], r: [0, 0.7 * s, 0] }));
-    for (const k of [0, 1]) out.push(part(cap(0.018, 0.55), PAL.nori, { p: [1.28 * s, -0.24 - k * 0.17, 0.62], r: [0, 0, Math.PI / 2 + s * (0.12 - k * 0.24)] }));
+    for (const k of [0, 1]) out.push(part(cap(0.006, 0.72), PAL.nori, { p: [1.36 * s, -0.2 - k * 0.2, 0.6], r: [0, 0, Math.PI / 2 + s * (0.16 - k * 0.34)] }));
   }
   return merge(out);
 });
@@ -197,10 +197,10 @@ export const stallGeo = once(() => {
   [-2.3, -1.85, -1.4, 1.5, 1.95, 2.4].forEach((x, i) => out.push(part(cyl(0.14, 0.14, 0.5, 16), [PAL.leaf, PAL.ice, PAL.chilli][i % 3], { p: [x, 0.92, -0.7] })));
   for (const x of [-1.9, 0, 1.9]) {
     out.push(part(cyl(0.46, 0.46, 0.18, 28), PAL.chilli, { p: [x, -1.75, 2.0] }));
-    out.push(part(cyl(0.09, 0.2, 0.9, 12), PAL.nori, { p: [x, -2.25, 2.0] }));
+    out.push(part(cyl(0.09, 0.2, 0.9, 12), PAL.woodDark, { p: [x, -2.25, 2.0] }));
   }
   for (const x of [-2.3, 2.3]) {
-    out.push(part(new THREE.TorusGeometry(0.44, 0.1, 10, 32), PAL.nori, { p: [x, -2.36, 1.12] }));
+    out.push(part(new THREE.TorusGeometry(0.44, 0.1, 10, 32), PAL.woodDark, { p: [x, -2.36, 1.12] }));
     for (let k = 0; k < 4; k++) out.push(part(box(0.84, 0.07, 0.07), PAL.yolk, { p: [x, -2.36, 1.12], r: [0, 0, (k * Math.PI) / 4] }));
   }
   return merge(out);
@@ -216,8 +216,8 @@ export const lanternGeo = once(() => {
   return merge(
     part(lathe(pts, 36), '#FF5A35', { gloss: 0.4 }),
     part(lathe([[0.605, -0.13], [0.632, 0], [0.605, 0.13]], 36), PAL.yolk, { gloss: 2 }),
-    part(cyl(0.24, 0.24, 0.12, 24), PAL.nori, { p: [0, 0.64, 0] }), part(cyl(0.24, 0.24, 0.12, 24), PAL.nori, { p: [0, -0.64, 0] }),
-    part(cyl(0.025, 0.025, 0.5, 8), PAL.nori, { p: [0, 0.9, 0] }),
+    part(cyl(0.24, 0.24, 0.12, 24), PAL.yolk, { p: [0, 0.64, 0] }), part(cyl(0.24, 0.24, 0.12, 24), PAL.yolk, { p: [0, -0.64, 0] }),
+    part(cyl(0.025, 0.025, 0.5, 8), PAL.yolk, { p: [0, 0.9, 0] }),
     part(cap(0.05, 0.3), PAL.chilli, { p: [0, -0.9, 0] }),
   );
 });

@@ -29,7 +29,7 @@ const vertex = /* glsl */ `
   uniform float uN, uL, uShift, uReveal, uOut;
   varying vec3 vN, vV, vTan; varying float vS, vT, vR;
   vec4 at(float i) {
-    float k = floor(i / uN);
+    float k = floor((i + 0.5) / uN);
     int j = int(i - k * uN + 0.5);
     vec4 p = texelFetch(uPos, ivec2(j % ${TW}, j / ${TW}), 0);
     p.y -= k * uL;
@@ -62,10 +62,10 @@ const fragment = /* glsl */ `
     vec3 n = normalize(vN), v = normalize(vV), t = normalize(vTan);
     vec3 c = toon(uCol, n, v, 0.0);
     // Broken highlight that travels with the noodle
-    float s = (vS - uFlow) / (vR * 9.0), id = floor(s), f = fract(s);
+    float s = (vS - uFlow) / (uTextR * 4.2), id = floor(s), f = fract(s);
     float dash = step(0.08, f) * step(f, 0.45 + 0.45 * hash(id));
     float spec = dot(n, normalize(uLight + v));
-    c = mix(c, vec3(1.0), smoothstep(0.93, 0.945, spec) * dash);
+    c = mix(c, vec3(1.0), smoothstep(0.93, 0.945, spec) * dash * step(vT, 0.01));
     if (vT > 0.01) {
       float side = dot(n, normalize(cross(v, t)));
       vec2 uv = vec2((vS - uFlow) / (uTextR * 2.0 * 14.5), clamp(side / 1.5 + 0.5, 0.0, 1.0));
@@ -225,6 +225,9 @@ export function Noodle() {
       if (d > 5.2) release(true);
     }
 
+    // Every wave completes a whole number of cycles per lap, or the seam would show
+    const wave = (f) => (Math.round((f * p.total) / (2 * Math.PI)) * 2 * Math.PI) / p.total;
+    const f1 = wave(0.55), f2 = wave(0.7), f3 = wave(1.15), f4 = wave(5), f5 = wave(3.2);
     const sway = S.reduced ? 0 : 1;
     const whip = S.reduced ? 0 : clamp(S.vel / 26, -3, 3);
     const mouthS = p.len[p.indexOf(p.mark.mouthA + 1)];
@@ -251,7 +254,7 @@ export function Noodle() {
             if (e < 0.5) { const f = Math.exp(-e * 9) * 16; ax += cvx * f; ay += cvy * f; }
           }
           if (whip) {
-            const f = Math.sin(p.len[i] * 1.15 + S.time * 9) * whip * 9 * (p.rad[i] / 0.17);
+            const f = Math.sin(p.len[i] * f3 + S.time * 9) * whip * 9 * (p.rad[i] / 0.17);
             ax += f; ay += whip * 7 + f * 0.4;
           }
           const c = noodle.grab >= 0 ? 14 : 5.2;
@@ -261,15 +264,15 @@ export function Noodle() {
       }
       for (let i = set.a; i < set.a + set.n; i++) {
         const s = p.len[i], rr = p.rad[i], amp = sway * Math.min(rr, 0.2) * 0.32;
-        let x = noodle.off[i * 3] + Math.sin(s * 0.55 + S.time * 1.3) * amp;
-        let y = noodle.off[i * 3 + 1] + Math.cos(s * 0.7 + S.time * 1.05) * amp, z = noodle.off[i * 3 + 2], rad = rr;
+        let x = noodle.off[i * 3] + Math.sin(s * f1 + S.time * 1.3) * amp;
+        let y = noodle.off[i * 3 + 1] + Math.cos(s * f2 + S.time * 1.05) * amp, z = noodle.off[i * 3 + 2], rad = rr;
         if (S.mouth) {
           const q = (s - mouthS) / (0.75 * S.mouth.k), w = Math.exp(-q * q);
           if (w > 0.002) { x += S.mouth.x * w; y += S.mouth.y * w; z += S.mouth.z * w; }
         }
         if (pulse > 0.01) {
-          rad *= 1 + pulse * 0.55 * Math.pow(0.5 + 0.5 * Math.sin((s - S.flow) * 3.2), 3);
-          x += Math.sin(s * 5 - S.time * 40) * pulse * 0.03; 
+          rad *= 1 + pulse * 0.55 * Math.pow(0.5 + 0.5 * Math.sin((s - S.flow) * f5), 3);
+          x += Math.sin(s * f4 - S.time * 40) * pulse * 0.03;
         }
         write(sim.data, p, i, x, y, z, rad);
       }

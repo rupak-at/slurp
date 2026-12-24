@@ -49,6 +49,7 @@ function Slot({ name, design, children, margin = 1.4, onTick }) {
       const target = inside && S.reveal > 0.55 ? 1 : 0;
       st.v += ((target - st.pop) * (target ? 130 : 300) - st.v * (target ? 13 : 34)) * S.dt; st.pop = clamp(st.pop + st.v * S.dt, 0, 1.3);
     }
+    if (st.pop < 0.02) g.visible = false;
     if (!g.visible) return;
     g.position.set(wx(s.cx), wy(y), 0);
     g.scale.setScalar((s.w / UNIT / design) * Math.max(0.001, st.pop));
@@ -227,7 +228,7 @@ function MenuBowl() {
           {MENU_3D.map((m, mi) => m.set.map((id, k) => (
             <group key={`${mi}${k}`} ref={(e) => { if (e) { e.userData.at = [mi, k]; drops.current[mi * 4 + k] = e; } }}><Ink geo={BY[id]()} /></group>
           )))}
-          <group position={[0.95, 0.72, 0.1]} rotation={[0.15, 0.35, -1.18]}><Ink geo={G.stickGeo()} scale={0.85} /><Ink geo={G.stickGeo()} position={[0.16, 0.12, 0.2]} rotation-z={0.09} scale={0.85} /></group>
+          <group position={[0.95, 0.72, 0.1]} rotation={[0.1, 0.3, -0.72]}><Ink geo={G.stickGeo()} scale={0.85} /><Ink geo={G.stickGeo()} position={[0.16, 0.12, 0.2]} rotation-z={0.09} scale={0.85} /></group>
         </Bowl>
       </group>
     </Slot>
