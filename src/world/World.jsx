@@ -6,9 +6,11 @@ import { Ink, PAL, shared, toonChunk } from './toon.jsx';
 import { Noodle } from './Noodle.jsx';
 import { lanternXs } from './path.js';
 import * as G from './geo.js';
+import { Stops } from './Stops.jsx';
+import { spring } from './place.js';
 
 const FOV = Math.tan((30 * Math.PI) / 360);
-const { sin, cos, PI } = Math;
+const { sin, cos, abs, PI } = Math;
 
 /*
  * Off-axis camera: the z = 0 plane always matches the page pixel for pixel, while
@@ -17,6 +19,7 @@ const { sin, cos, PI } = Math;
  */
 function Rig() {
   const { camera, gl, size } = useThree();
+  if (window.__slurp) window.__slurp.camera = camera; // for the tests
   useFrame(() => {
     const H = S.h / UNIT, W = S.w / UNIT, D = H / 2 / FOV, near = 0.5;
     const ox = S.reduced ? 0 : S.mx * 1.5, oy = S.reduced ? 0 : -S.my * 0.9 - clamp(S.vel * 0.02, -1.4, 1.4);
@@ -44,12 +47,7 @@ function Slot({ name, design, children, margin = 1.4, onTick }) {
     const d = (y - mid) / S.h, reach = 0.5 + ((s.h / 2) * margin + 120) / S.h;
     g.visible = Math.abs(d) < reach;
     const inside = Math.abs(d) < 0.5 + s.h / 2 / S.h - 0.09 * Math.min(1, s.h / 300);
-    if (S.reduced) st.pop = 1;
-    else {                                          // springy entrance
-      const target = inside && S.reveal > 0.55 ? 1 : 0;
-      st.v += ((target - st.pop) * (target ? 130 : 300) - st.v * (target ? 13 : 34)) * S.dt; st.pop = clamp(st.pop + st.v * S.dt, 0, 1.3);
-    }
-    if (st.pop < 0.02) g.visible = false;
+    if (!spring(st, inside)) g.visible = false;
     if (!g.visible) return;
     g.position.set(wx(s.cx), wy(y), 0);
     g.scale.setScalar((s.w / UNIT / design) * Math.max(0.001, st.pop));
@@ -108,20 +106,20 @@ function Bowl({ geo, color = PAL.broth, colorRef, children, ...p }) {
 }
 
 /** The cat's head, with everything that moves on it. `mood` is read each frame. */
-function Head({ mood, look = 1, band, ...p }) {
+function Head({ mood, look = 1, band, pet, ...p }) {
   const root = useRef(), eyes = useRef([]), squint = useRef([]), ears = useRef([]), mouth = useRef(), smile = useRef();
   const st = useRef({ blink: 0, next: 2, twitch: 0 }).current;
   useFrame(() => {
     const m = mood?.() || { power: 0, open: 0 };
     if ((st.next -= S.dt) < 0) { st.blink = 1; st.next = 1.6 + Math.random() * 3.4; if (Math.random() < 0.5) st.twitch = 1; }
     st.blink = Math.max(0, st.blink - S.dt * 7); st.twitch = Math.max(0, st.twitch - S.dt * 2.6);
-    const shut = m.power > 0.28, sy = shut ? 0 : Math.max(0.08, 1 - sin(st.blink * PI));
+    const cosy = pet && S.petting === pet ? S.pet : 0, shut = m.power > 0.28 || cosy > 0.4, sy = shut ? 0 : Math.max(0.08, 1 - sin(st.blink * PI));
     const g = root.current;
     const tx = S.mx * 0.3 * look * (1 - m.power * 0.8), ty = S.my * 0.16 * look * (1 - m.power * 0.8);
     g.rotation.y = damp(g.rotation.y, tx, 7, S.dt);
     g.rotation.x = damp(g.rotation.x, ty + m.power * 0.05, 7, S.dt);
-    g.rotation.z = sin(S.time * 1.1) * 0.025 + sin(S.time * 46) * 0.022 * m.power;
-    const puff = 1 + m.power * (0.09 + 0.035 * sin(S.time * 30));
+    g.rotation.z = sin(S.time * 1.1) * 0.025 + sin(S.time * 46) * 0.022 * m.power + sin(S.time * 3) * 0.09 * cosy;
+    const puff = 1 + m.power * (0.09 + 0.035 * sin(S.time * 30)) + cosy * (0.03 + 0.008 * sin(S.time * 40));
     g.scale.set(puff, 2 - puff, puff);
     eyes.current.forEach((e, i) => { e.visible = !shut; e.scale.set(1, sy, 1); e.position.x = (i ? 0.47 : -0.47) + S.mx * 0.035 * look; e.position.y = 0.05 - S.my * 0.03 * look; });
     squint.current.forEach((e) => { e.visible = shut; });
@@ -159,7 +157,7 @@ function Onsen() {
       <group position={[0, -0.35, -1.2]} rotation-x={0.2}>
         <Bowl geo={redBowl()}>
           <group ref={cat} position={[0, 0.92, -0.15]}>
-            <Head look={1.2} rotation-x={-0.16} scale={0.88} band={<Ink geo={G.narutoGeo()} position={[0.1, 1.12, 0.12]} rotation={[-1.2, 0.05, 0.2]} scale={0.62} />} />
+            <Head pet="onsen" look={1.2} rotation-x={-0.16} scale={0.88} band={<Ink geo={G.narutoGeo()} position={[0.1, 1.12, 0.12]} rotation={[-1.2, 0.05, 0.2]} scale={0.62} />} />
           </group>
           <Ink geo={G.pawGeo()} position={[-0.82, 0.5, 1.38]} rotation={[0.35, -0.5, 0]} />
           <Ink geo={G.pawGeo()} position={[0.82, 0.5, 1.38]} rotation={[0.35, 0.5, 0]} />
@@ -245,6 +243,7 @@ function Chef() {
       if (!S.reduced) { g.position.x += sin(S.time * 61) * 0.05 * p * k; g.position.y += sin(S.time * 53) * 0.05 * p * k; }
       body.current.scale.set(1 + p * 0.1, 1 - p * 0.03 + sin(S.time * 1.5) * 0.008, 1 + p * 0.1);
       arms.current.forEach((a, i) => { a.rotation.x = sin(S.time * 1.5) * 0.03 - p * 0.12; a.rotation.z = (i ? 1 : -1) * p * 0.12; });
+      S.bite = damp(S.bite, 0, 3, S.dt); g.position.y += abs(sin(S.time * 14)) * 0.12 * S.bite * k;
       tail.current.rotation.z = sin(S.time * 2.1) * 0.16 + sin(S.time * 24) * 0.12 * p;
       // Tell the noodle where the mouth went
       v.set(S.mx * 0.3 * (1 - p * 0.8) * 0.9, -S.my * 0.12 * (1 - p), 0).multiplyScalar(k);
@@ -253,7 +252,7 @@ function Chef() {
       <group position={[0, 0, 0]}>
         <group ref={tail} position={[0.6, -1.2, -0.6]}><Ink geo={G.tailGeo()} /></group>
         <group ref={body} position={[0, -0.25, 0]}><Ink geo={G.coatGeo()} /></group>
-        <Head look={0.9} position={[0, 0.95, 0.1]} scale={1.1} band={<Ink geo={G.bandGeo()} />} mood={() => ({ power: S.power, open: 0.72 + S.power * 0.5 })} />
+        <Head pet="cat" look={0.9} position={[0, 0.95, 0.1]} scale={1.1} band={<Ink geo={G.bandGeo()} />} mood={() => ({ power: S.power, open: 0.72 + S.power * 0.5 + S.bite * 0.35 * sin(S.time * 30) })} />
         <Bowl geo={blueBowl()} position={[0, -1.02, 1.42]} rotation-x={0.12} scale={0.52} />
         {[-1, 1].map((sg, i) => (
           <group key={sg} ref={(e) => { arms.current[i] = e; }} position={[0.86 * sg, -0.42, 0.25]} scale-x={sg}><Ink geo={G.armGeo()} rotation-y={-0.1} /></group>
@@ -272,7 +271,7 @@ function Stall() {
       {[-2.24, -1.12, 0, 1.12, 2.24].map((x, i) => (
         <group key={x} ref={(e) => { cloth.current[i] = e; }} position={[x, 1.55, 1.2]}><Cloth i={i} /></group>
       ))}
-      <Head position={[-0.5, -0.1, 0]} scale={0.6} look={1.4} band={<Ink geo={G.bandGeo()} />} />
+      <Head pet="stall" position={[-0.5, -0.1, 0]} scale={0.6} look={1.4} band={<Ink geo={G.bandGeo()} />} />
       <Bowl geo={whiteBowl()} position={[1.5, -0.32, 0.55]} rotation-x={0.14} scale={0.38}><Ink geo={G.cubeNoodles()} position-y={0.22} /><Ink geo={G.eggGeo()} position={[0.5, 0.5, 0.4]} rotation={[-0.8, 0, 0.2]} scale={0.5} /></Bowl>
       <group position={[1.5, 0.2, 0.4]} scale={0.7}><Steam n={3} spread={0.35} size={0.42} /></group>
       <Lantern x={-3.45} /><Lantern x={3.45} />
@@ -347,6 +346,7 @@ export default function World() {
       {TOPS.map(([id, geo, tilt], i) => <Topping key={id} {...{ id, geo, tilt, i }} />)}
       <MenuBowl />
       <Chef />
+      <Stops />
       <Stall />
       <LanternLine />
       <SpeedLines />

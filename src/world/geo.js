@@ -1,22 +1,27 @@
 import * as THREE from 'three';
 import { part, merge, PAL } from './toon.jsx';
 
-const V3 = (a) => new THREE.Vector3(...a);
-const ball = (d = 28) => new THREE.SphereGeometry(1, d, Math.round(d * 0.7));
-const tube = (pts, r, seg = 40, closed = false) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(V3), closed), seg, r, 10, closed);
-const lathe = (pts, seg = 56) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg);
-const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 8, 16);
-const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-const cyl = (a, b, h, s = 40) => new THREE.CylinderGeometry(a, b, h, s);
-const spiral = (r0, r1, turns, y, t, n = 60) => tube(Array.from({ length: n }, (_, i) => {
+export const V3 = (a) => new THREE.Vector3(...a);
+export const ball = (d = 28) => new THREE.SphereGeometry(1, d, Math.round(d * 0.7));
+export const tube = (pts, r, seg = 40, closed = false) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(V3), closed), seg, r, 10, closed);
+// Profiles may be drawn in either direction; the outside always ends up facing out
+export const lathe = (pts, seg = 56) => {
+  let area = 0;
+  pts.forEach(([x, y], i) => { const [u, v] = pts[(i + 1) % pts.length]; area += x * v - u * y; });
+  return new THREE.LatheGeometry((area < 0 ? [...pts].reverse() : pts).map((p) => new THREE.Vector2(...p)), seg);
+};
+export const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 8, 16);
+export const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+export const cyl = (a, b, h, s = 40) => new THREE.CylinderGeometry(a, b, h, s);
+export const spiral = (r0, r1, turns, y, t, n = 60) => tube(Array.from({ length: n }, (_, i) => {
   const k = i / (n - 1), a = k * turns * Math.PI * 2, r = r0 + (r1 - r0) * k;
   return [Math.cos(a) * r, y, Math.sin(a) * r];
 }), t, n * 2);
 
-const once = (fn) => { let v; return () => (v ||= fn()); };
+export const once = (fn) => { let v; return () => (v ||= fn()); };
 
 /* ---------- Toppings (each about 2 units wide, facing +z) ---------- */
-const FLAT = [Math.PI / 2, 0, 0]; // lay a disc towards the viewer
+export const FLAT = [Math.PI / 2, 0, 0]; // lay a disc towards the viewer
 
 function wavyDisc(r, depth, waves, amp) {
   const sh = new THREE.Shape();
@@ -155,18 +160,20 @@ export const mouthGeo = once(() => merge(
   part(ball(24), '#5A1420', { s: [0.24, 0.2, 0.09], gloss: 2 }),
   part(ball(16), PAL.pink, { p: [0, -0.1, 0.03], s: [0.15, 0.08, 0.07], gloss: 2 }),
 ));
-export const coatGeo = once(() => merge(
-  part(lathe([[0, 0.3], [0.5, 0.24], [0.82, -0.1], [1.05, -0.75], [1.16, -1.5], [1.1, -1.66], [0, -1.7]]), '#24507A'),
-  part(lathe([[1.075, -1.18], [1.14, -1.38], [1.165, -1.38], [1.1, -1.18]]), PAL.white),
-  part(tube([[-0.34, 0.22, 0.42], [-0.2, -0.3, 0.88], [-0.06, -0.8, 1.05], [-0.04, -1.6, 1.13]], 0.085, 30), PAL.white),
-  part(tube([[0.34, 0.22, 0.42], [0.2, -0.3, 0.88], [0.06, -0.8, 1.05], [0.04, -1.6, 1.13]], 0.085, 30), PAL.white),
+export const coatOf = (color, trim = PAL.white) => merge(
+  part(lathe([[0, 0.3], [0.5, 0.24], [0.82, -0.1], [1.05, -0.75], [1.16, -1.5], [1.1, -1.66], [0, -1.7]]), color),
+  part(lathe([[1.075, -1.18], [1.14, -1.38], [1.165, -1.38], [1.1, -1.18]]), trim),
+  part(tube([[-0.34, 0.22, 0.42], [-0.2, -0.3, 0.88], [-0.06, -0.8, 1.05], [-0.04, -1.6, 1.13]], 0.085, 30), trim),
+  part(tube([[0.34, 0.22, 0.42], [0.2, -0.3, 0.88], [0.06, -0.8, 1.05], [0.04, -1.6, 1.13]], 0.085, 30), trim),
   part(ball(20), PAL.fur, { p: [-0.5, -1.72, 0.6], s: [0.4, 0.22, 0.52] }),
   part(ball(20), PAL.fur, { p: [0.5, -1.72, 0.6], s: [0.4, 0.22, 0.52] }),
-));
-export const armGeo = once(() => merge( // hangs from the shoulder at the origin, reaching forward
-  part(cap(0.27, 0.62), '#24507A', { p: [0.08, -0.3, 0.32], r: [-0.85, 0, 0.25] }),
+);
+export const coatGeo = once(() => coatOf('#24507A'));
+export const armOf = (color) => merge( // hangs from the shoulder at the origin, reaching forward
+  part(cap(0.27, 0.62), color, { p: [0.08, -0.3, 0.32], r: [-0.85, 0, 0.25] }),
   part(ball(20), PAL.fur, { p: [-0.02, -0.58, 0.76], s: [0.27, 0.25, 0.27] }),
-));
+);
+export const armGeo = once(() => armOf('#24507A'));
 export const pawGeo = once(() => merge(
   part(ball(20), PAL.fur, { s: [0.34, 0.24, 0.3] }),
   part(cap(0.02, 0.1), PAL.nori, { p: [-0.1, -0.02, 0.295], gloss: 2 }),

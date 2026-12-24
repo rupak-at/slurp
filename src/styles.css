@@ -22,7 +22,8 @@ a { color: inherit; }
 .stage canvas { display: block; }
 .front { position: relative; z-index: 2; }
 .sec { position: relative; padding-inline: var(--pad); }
-.wave { position: absolute; left: 0; bottom: -1px; width: 100%; height: clamp(44px, 8vw, 120px); display: block; }
+.wave { position: absolute; left: 0; bottom: -1px; width: 100%; height: clamp(44px, 8vw, 120px); display: block; color: var(--a); }
+.lap-b > .wave { color: var(--b); }
 
 html.can-grab, html.can-grab * { cursor: grab; }
 html.is-grabbing, html.is-grabbing * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
@@ -61,6 +62,29 @@ html.is-grabbing, html.is-grabbing * { cursor: grabbing; user-select: none; -web
 .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px 8vw; align-items: end; padding-block: 24px; }
 .big { font-size: clamp(22px, 2.5vw, 38px); line-height: 1.28; font-weight: 500; max-width: 24em; text-wrap: balance; }
 .hint { font: 400 clamp(26px, 2.6vw, 40px)/1.05 var(--display); color: var(--noodle); min-height: 2.2em; display: flex; align-items: flex-end; }
+
+/* The noodle's other jobs. --asp is the scene's shape; everything else follows from it */
+.stop { --bg: var(--bg-a); --fg: var(--fg-a); background: var(--bg); color: var(--fg); overflow-x: clip; min-height: min(var(--vh), 1100px); padding-block: clamp(92px, 7.5vw, 130px) clamp(120px, 10.5vw, 180px); display: grid; align-content: center; gap: clamp(24px, 2.4vw, 44px) 5vw; }
+.lap-b.stop { --bg: var(--bg-b); --fg: var(--fg-b); }
+.stop .huge { font-size: clamp(54px, 7vw, 132px); }
+.stop:not(.wide) .huge { padding-bottom: 0.17em; } /* room for the tails of g, p and y */
+.stop-line { font-size: clamp(20px, 1.9vw, 30px); line-height: 1.3; font-weight: 600; max-width: 22em; text-wrap: balance; }
+.stop-stage { position: relative; aspect-ratio: var(--asp); cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.stop :focus-visible { outline-color: var(--fg); }
+.split, .flip { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+.split .huge, .flip .huge { font-size: clamp(54px, 8.2vw, 150px); }
+.split .stop-line, .flip .stop-line { margin-top: clamp(18px, 2vw, 32px); }
+.split .stop-stage, .flip .stop-stage { width: min(100%, calc(var(--vh) * 0.78 * var(--asp)), 760px); justify-self: center; }
+.flip .stop-stage { order: -1; }
+.wide .stop-copy { display: grid; grid-template-columns: auto minmax(0, 20em); justify-content: space-between; gap: 14px 4vw; align-items: end; }
+.wide .huge { white-space: nowrap; }
+.wide .stop-stage { width: min(calc(100vw * var(--over)), max(calc(var(--vh) * 0.68 * var(--asp)), 100vw * 0.62)); justify-self: center; margin-inline: -100vw; }
+.poster .stop-copy { text-align: center; }
+.poster .stop-line { margin: clamp(14px, 1.6vw, 24px) auto 0; }
+.poster .stop-stage { width: min(calc(100vw * var(--over)), max(calc(var(--vh) * 0.65 * var(--asp)), 360px)); justify-self: center; margin-inline: -100vw; }
+.onsen, .cat { cursor: pointer; }
+.cat { position: relative; z-index: 1; } /* above the giant word, or it eats the clicks */
+.hero-foot { pointer-events: none; }
 
 /* Toppings */
 .toppings { background: var(--yolk); padding-block: clamp(90px, 11vw, 170px) clamp(140px, 17vw, 260px); }
@@ -129,6 +153,14 @@ dd { max-width: 25em; }
   .menu { gap: 12px; padding-top: 90px; }
   .menu-copy { padding-top: 76px; }
   .stall { max-width: 620px; }
+  .split, .flip { grid-template-columns: minmax(0, 1fr); }
+  .flip .stop-stage { order: 0; }
+  .flip .stop-copy { text-align: right; }
+  .flip .stop-line { margin-left: auto; }
+  .split .stop-stage, .flip .stop-stage { width: min(94vw, calc(var(--vh) * 0.62 * var(--asp))); }
+  .stop .huge { font-size: clamp(54px, 13vw, 110px); }
+  .wide .huge { white-space: normal; padding-bottom: 0.17em; }
+  .wide .stop-copy { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   body { font-size: 17px; }
@@ -156,6 +188,13 @@ dd { max-width: 25em; }
 }
 /* Short landscape screens */
 @media (max-height: 520px) and (min-width: 600px) {
+  .stop { padding-top: 84px; }
+  .stop .huge { font-size: 54px; }
+  .split, .flip { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .flip .stop-stage { order: -1; }
+  .flip .stop-copy { text-align: left; }
+  .flip .stop-line { margin-left: 0; }
+  .split .stop-stage, .flip .stop-stage { width: min(100%, calc(var(--vh) * 0.84 * var(--asp))); }
   .word { top: 84px; width: 62vw; height: 230px; aspect-ratio: auto; }
   .onsen { width: 210px; }
   .hero-foot { bottom: 84px; }

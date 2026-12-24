@@ -11,7 +11,8 @@ import { buildPath } from './world/path.js';
 import { noodle } from './world/Noodle.jsx';
 import { S, on, emit, clamp, damp } from './store.js';
 import { sound } from './sound.js';
-import { Header, Hero, Manifesto, Toppings, Menu, Chef, Visit } from './sections.jsx';
+import { Header, Hero, Manifesto, Toppings, Menu, Chef, Visit, Stops } from './sections.jsx';
+import { GROUPS, ORDER } from './stops.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -26,11 +27,15 @@ class Guard extends Component {
   render() { return this.state.bad ? null : this.props.children; }
 }
 
+let tops = [0]; // where each stop starts, in page order
+// Cats you can stroke: slot, and the head's centre and radius as fractions of it
+const CATS = [['onsen', 0.5, 0.36, 0.27], ['cat', 0.5, 0.33, 0.3], ['stall', 0.44, 0.5, 0.11]];
+
 /** Read every [data-slot] box once, in document pixels, then re-route the noodle. */
-function measure(canvas) {
+function measure(stage) {
   const root = document.documentElement;
   root.style.setProperty('--vh', `${root.clientHeight}px`);
-  S.w = root.clientWidth; S.h = canvas?.clientHeight || window.innerHeight;
+  S.w = root.clientWidth; S.h = stage.clientHeight; // the box, never the canvas in it: that is 150px tall until R3F gets round to it
   const top = window.scrollY, slots = {};
   document.querySelectorAll('[data-slot]').forEach((el) => {
     const r = el.getBoundingClientRect(), y = r.top + top;
@@ -39,6 +44,7 @@ function measure(canvas) {
   S.slots = slots;
   S.loop = document.getElementById('lap').offsetTop; // the repeated hero starts here
   noodle.path = buildPath();
+  tops = ORDER.map((id) => (id === 'hero' ? 0 : (slots[`sec-${id}`] || slots[id]).y));
   S.version++;
   emit('path', noodle.path);
 }
@@ -46,7 +52,6 @@ function measure(canvas) {
 export default function App() {
   const main = useRef(), wrap = useRef(), lenisRef = useRef();
   const [gl, setGl] = useState(canWebGL);
-  const [lap, setLap] = useState(1);
   const [ready, setReady] = useState(false);
 
   // Engine: one GSAP ticker drives scroll, simulation and rendering, in that order
@@ -69,6 +74,10 @@ export default function App() {
     gsap.ticker.lagSmoothing(0);
 
     let last = 0, prev = 0, laps = 1, alive = false, t0 = 0, slow = 0, dpr = 0;
+    // Every other lap wears different colours. The seam only ever shows the hero, so nobody sees the change.
+    // Repainted a section per frame, nearest first, so the join never costs a dropped frame.
+    let paint = [];
+    const wrapped = (dir) => { paint = [...main.current.querySelectorAll('main > section')]; if (dir < 0) paint.reverse(); };
     const tick = (time) => {
       lenis.raf(time * 1000);
       const dt = clamp(time - last, 0.001, 0.05); last = time;
@@ -77,16 +86,28 @@ export default function App() {
       let d = S.scroll - prev; prev = S.scroll;
       if (Math.abs(d) > S.loop / 2) {
         d -= Math.sign(d) * S.loop;
-        laps = Math.max(1, laps + Math.sign(d)); setLap(laps);
+        laps = Math.max(1, laps + Math.sign(d)); S.lap = laps; wrapped(Math.sign(d));
       }
       // Dragging the scrollbar or a native jump can park on the seam: step over it
       if (S.scroll >= S.loop - 1 && lenis.isScrolling !== 'smooth') lenis.scrollTo(0, { immediate: true, force: true });
+      paint.shift()?.classList.toggle('lap-b', laps % 2 === 0);
       S.vel = damp(S.vel, clamp((d / dt) / 60, -140, 140), 9, dt);
       const tx = S.touch && !S.grabbing ? 0 : clamp((S.px / S.w) * 2 - 1, -1, 1), ty = S.touch && !S.grabbing ? 0 : clamp((S.py / S.h) * 2 - 1, -1, 1);
       S.mx = damp(S.mx, S.px < -999 ? 0 : tx, 4, dt); S.my = damp(S.my, S.py < -999 ? 0 : ty, 4, dt);
+      // Which stop is in the middle of the screen. The count never goes back to 1.
+      const mid = S.scroll + S.h * 0.5; let n = tops.length - 1; while (n > 0 && tops[n] > mid) n--;
+      if (S.scroll > S.loop - S.h * 0.5) n = tops.length;
+      n += (laps - 1) * tops.length + 1;
+      if (n !== S.stop) { S.stop = n; emit('stop', n); if (alive && Math.abs(S.vel) < 60) sound.arrive(n); }
+      // Stroking a cat
+      let cat = null;
+      if (!S.touch && !S.grabbing && !S.holding) for (const [id, x, y, r] of CATS) { const q = S.slots[id]; if (q && Math.hypot(S.px - q.x - q.w * x, S.py + S.scroll - q.y - q.h * y) < q.w * r) cat = id; }
+      if (cat && S.petting !== cat) S.petting = cat;
+      S.pet = damp(S.pet, cat ? 1 : 0, cat ? 5 : 2.5, dt);
+      sound.frame();
       const target = S.holding ? 1 : 0;
       S.power = Math.abs(S.power - target) < 0.004 ? target : damp(S.power, target, S.holding ? 3.4 : 6, dt);
-      if (S.power > 0) { S.metres += S.power * dt * 7; emit('power', S.power); sound.slurp(S.power); if (S.power < 0.01) S.power = 0; }
+      if (S.power > 0) { S.metres += S.power * dt * 7; emit('power', S.power); if (S.power < 0.01) S.power = 0; }
       S.flow += dt * ((S.reduced ? 0.08 : 0.32) + Math.abs(S.vel) * 0.02 + S.power * 13);
       if (noodle.path) advance(S.time, false);
 
@@ -97,7 +118,7 @@ export default function App() {
       }
     };
     const start = () => {
-      measure(wrap.current?.querySelector('canvas'));
+      measure(wrap.current);
       prev = window.scrollY;
       gsap.ticker.add(tick);
       ScrollTrigger.refresh();
@@ -118,7 +139,7 @@ export default function App() {
         const nw = document.documentElement.clientWidth, nh = document.body.scrollHeight;
         if (!noodle.path || (nw === w && Math.abs(nh - h) < 2)) return;
         const at = S.scroll / S.loop; const wide = nw !== w; w = nw; h = nh;
-        measure(wrap.current?.querySelector('canvas'));
+        measure(wrap.current);
         lenis.resize();
         if (wide) { lenis.scrollTo(at * S.loop, { immediate: true, force: true }); prev = window.scrollY; }
         ScrollTrigger.refresh();
@@ -170,18 +191,24 @@ export default function App() {
     const el = document.getElementById(id); if (!el) return;
     let y = el.getBoundingClientRect().top + window.scrollY - (id === 'top' ? 0 : -24);
     if (id === 'top') y = 0;
-    lenisRef.current.scrollTo(y, { duration: S.reduced ? 0 : 1.5, easing: (t) => 1 - (1 - t) ** 4 });
+    // Long hops take a little longer, and get speed lines
+    const far = Math.abs(y - window.scrollY) / S.h;
+    lenisRef.current.scrollTo(y, { duration: S.reduced ? 0 : Math.min(3.4, 1.3 + far * 0.06), easing: (t) => 1 - (1 - t) ** 4 });
   };
 
   return (
     <div ref={main} className={`${gl ? 'has-gl' : 'no-gl'} ${ready ? 'is-ready' : ''}`}>
-      <Header go={go} lap={lap} />
+      <Header go={go} />
       <main>
         <Hero go={go} />
         <Manifesto />
+        <Stops list={GROUPS.A} then="yolk" />
         <Toppings />
+        <Stops list={GROUPS.B} then="ice" />
         <Menu />
+        <Stops list={GROUPS.C} then="chilli" />
         <Chef />
+        <Stops list={GROUPS.D} then="nori" />
         <Visit go={go} />
         <div id="lap" className="lap" aria-hidden="true" inert><Hero clone /></div>
       </main>

@@ -2,21 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { S, on, emit } from './store.js';
 import { sound } from './sound.js';
+import { GROUPS, TONES } from './stops.js';
 
+// `to` is a colour for each lap: the background of whatever section comes next
 const Wave = ({ to }) => (
-  <svg className="wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" style={{ color: `var(--${to})` }}>
+  <svg className="wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" style={{ '--a': TONES[[to].flat()[0]][0], '--b': TONES[[to].flat().at(-1)][0] }}>
     <path fill="currentColor" d="M0 62C70 62 96 18 168 18s92 58 170 58 96-44 176-44 88 66 178 66 92-78 180-78 104 56 182 56 100-40 178-40 118 34 208 34V121H0z" />
   </svg>
 );
 
-export function Header({ go, lap }) {
-  const [snd, setSnd] = useState(false);
+export function Header({ go }) {
+  const [snd, setSnd] = useState(false), [stop, setStop] = useState(1);
+  useEffect(() => on('stop', setStop), []);
   const link = (id, label) => <a href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{label}</a>;
   return (
     <header className="bar">
       <a className="pill brand" href="#top" onClick={(e) => { e.preventDefault(); go('top'); }}>Slurp</a>
       <nav className="pill links" aria-label="Main">{link('toppings', 'Toppings')}{link('menu', 'Menu')}{link('visit', 'Find us')}</nav>
-      <span className="pill lapno" aria-live="polite">Bowl {lap}</span>
+      <span className="pill lapno">Stop {stop}</span>
       <button className="pill snd" type="button" aria-pressed={snd} onClick={() => setSnd(sound.toggle())}>{snd ? 'Sound on' : 'Sound off'}</button>
     </header>
   );
@@ -33,7 +36,7 @@ export function Hero({ clone, go }) {
         <p className="lead">The bottomless ramen bar.</p>
         <p className="hero-hours">Open 9 pm until the noodle ends.<br />It has not ended yet.</p>
       </div>
-      <div className="onsen" {...slot('onsen')} />
+      <div className="onsen" {...slot('onsen')} onClick={() => sound.mew()} />
       <Wave to="nori" />
     </Tag>
   );
@@ -49,19 +52,36 @@ export function Manifesto() {
     return () => { a(); b(); };
   }, []);
   return (
-    <section className="sec manifesto">
+    <section className="sec manifesto" data-slot="manifesto">
       <h2 className="huge" data-pop>One noodle.</h2>
       <div className="strand" data-slot="strandA" />
       <div className="cols">
-        <p className="big front" data-rise>Every bowl we serve is the same noodle. We started rolling it in a basement and never found a reason to cut it.</p>
+        <p className="big front" data-rise>Every bowl we serve is the same noodle. We started rolling it in a basement and never found a reason to cut it. It gets bored, so it has other jobs.</p>
         <p className="hint front" data-rise aria-live="polite"><span>{msg}</span></p>
       </div>
       <div className="strand tall" data-slot="strandB" />
       <h2 className="huge right" data-pop>No ends.</h2>
-      <Wave to="yolk" />
+      <Wave to={GROUPS.A[0].bg} />
     </section>
   );
 }
+
+/* One of the noodle's other jobs. Tapping the scene pokes it. */
+function Stop({ s, next }) {
+  const poke = () => { emit('poke', s.id); sound.poke(s.id); };
+  const [a, b] = s.bg.map((t) => TONES[t]);
+  return (
+    <section id={s.id} className={`sec stop ${s.kind}`} data-slot={`sec-${s.id}`} style={{ '--bg-a': a[0], '--fg-a': a[1], '--bg-b': b[0], '--fg-b': b[1], '--asp': s.asp, '--over': s.over }}>
+      <div className="stop-copy">
+        <h2 className={s.id === 'more' ? 'sr' : 'huge'} {...(s.id === 'more' ? {} : { 'data-pop': '' })}>{s.title}</h2>
+        <p className="stop-line front" data-rise>{s.line}</p>
+      </div>
+      <div className="stop-stage" data-slot={`st-${s.id}`} onClick={poke} />
+      <Wave to={next} />
+    </section>
+  );
+}
+export const Stops = ({ list, then }) => list.map((s, i) => <Stop key={s.id} s={s} next={list[i + 1]?.bg || then} />);
 
 const TOPPINGS = [
   ['egg', 'Soft egg', 'Six and a half minutes, then a night in soy.'],
@@ -73,7 +93,7 @@ const TOPPINGS = [
 ];
 export function Toppings() {
   return (
-    <section id="toppings" className="sec toppings">
+    <section id="toppings" className="sec toppings" data-slot="toppings">
       <h2 className="huge" data-pop>Things that fell in</h2>
       <ul className="tops">
         {TOPPINGS.map(([id, name, line], i) => (
@@ -83,7 +103,7 @@ export function Toppings() {
           </li>
         ))}
       </ul>
-      <Wave to="ice" />
+      <Wave to={GROUPS.B[0].bg} />
     </section>
   );
 }
@@ -114,7 +134,7 @@ export function Menu() {
         <p className="note front">Refills are free. So far nobody has needed one.</p>
       </div>
       <div className="bowl" data-slot="bowl" />
-      <Wave to="chilli" />
+      <Wave to={GROUPS.C[0].bg} />
     </section>
   );
 }
@@ -149,13 +169,13 @@ export function Chef() {
       <div className="burst" aria-hidden="true"><i /></div>
       <h2 className="sr">Hold to slurp</h2>
       <div className="slurpword" aria-hidden="true"><span ref={word}>Slurp</span></div>
-      <div className="cat" data-slot="cat" />
+      <div className="cat" data-slot="cat" onClick={() => { S.bite = 1; sound.munch(); }} />
       <div className="chef-ui front">
         <button ref={btn} type="button" className="hold" onPointerDown={hold} onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) hold(); } }} onKeyUp={drop} onBlur={drop}>Hold to slurp</button>
         <p className="metres"><b ref={num}>0.0</b> metres eaten.<br />Remaining: all of it.</p>
       </div>
-      <Wave to="nori" />
+      <Wave to={GROUPS.D[0].bg} />
     </section>
   );
 }

@@ -87,36 +87,34 @@ const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color()
 
 /** Build one mergeable part: geometry + colour + transform. */
 export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = 1, gloss = 0 } = {}) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  const g = geo.clone();
+  g.clearGroups(); g.morphAttributes = {};
+  if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
   const sc = Array.isArray(s) ? s : [s, s, s];
   _m.compose(_p.set(...p), _q.setFromEuler(_e.set(...r)), _s.set(...sc));
   g.applyMatrix4(_m);
   if (_m.determinant() < 0) { // keep winding correct for mirrored parts
-    for (const a of Object.values(g.attributes)) {
-      for (let i = 0; i < a.count; i += 3) {
-        const t = [a.getX(i), a.getY(i), a.getZ(i)];
-        a.setXYZ(i, a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1));
-        a.setXYZ(i + 1, ...t);
-      }
-    }
+    const ix = g.index.array;
+    for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; }
   }
   const n = g.attributes.position.count, col = new Float32Array(n * 4);
   _c.set(color);
-  for (let i = 0; i < n; i++) col.set([_c.r, _c.g, _c.b, gloss], i * 4);
+  for (let i = 0; i < n * 4; i += 4) { col[i] = _c.r; col[i + 1] = _c.g; col[i + 2] = _c.b; col[i + 3] = gloss; }
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
   // Averaged normals, so outlines don't split at hard edges
-  const pos = g.attributes.position, nor = g.attributes.normal, map = new Map(), keys = new Array(n);
-  for (let i = 0; i < n; i++) {
-    const k = `${Math.round(pos.getX(i) * 2e3)},${Math.round(pos.getY(i) * 2e3)},${Math.round(pos.getZ(i) * 2e3)}`;
-    keys[i] = k;
-    const v = map.get(k) || map.set(k, [0, 0, 0]).get(k);
-    v[0] += nor.getX(i); v[1] += nor.getY(i); v[2] += nor.getZ(i);
+  // Corners are matched on a 1/2000 grid, packed into one number (strings were 5x slower)
+  const P = g.attributes.position.array, M = g.attributes.normal.array, ids = new Map(), own = new Uint32Array(n), sum = new Float32Array(n * 3);
+  let next = 0;
+  for (let i = 0, o = 0; i < n; i++, o += 3) {
+    const k = ((Math.round(P[o] * 2e3) + 65536) * 131072 + Math.round(P[o + 1] * 2e3) + 65536) * 131072 + Math.round(P[o + 2] * 2e3) + 65536;
+    let id = ids.get(k); if (id === undefined) ids.set(k, (id = next++));
+    own[i] = id; sum[id * 3] += M[o]; sum[id * 3 + 1] += M[o + 1]; sum[id * 3 + 2] += M[o + 2];
   }
   const sm = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const v = map.get(keys[i]), l = Math.hypot(...v) || 1;
-    sm.set([v[0] / l, v[1] / l, v[2] / l], i * 3);
+    const q = own[i] * 3, l = Math.hypot(sum[q], sum[q + 1], sum[q + 2]) || 1;
+    sm[i * 3] = sum[q] / l; sm[i * 3 + 1] = sum[q + 1] / l; sm[i * 3 + 2] = sum[q + 2] / l;
   }
   g.setAttribute('aSmooth', new THREE.BufferAttribute(sm, 3));
   return g;

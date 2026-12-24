@@ -17,6 +17,10 @@ export const S = {
   version: 0,            // bumped on every re-measure
   reduced: false, touch: false,
   grabbing: false,
+  pet: 0, petting: null, // how much the cat under the pointer is being stroked, and which one
+  bite: 0,               // the chef just got poked
+  stop: 1, lap: 1,       // where we are in the endless walk
+  acts: {},              // per-stop animation state shared by models and noodle
   mouth: null,           // world-space offset of the chef's mouth from rest
 };
 
