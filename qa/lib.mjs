@@ -15,11 +15,19 @@ export async function open(browser, name, extra = {}) {
   const page = await ctx.newPage();
   page.errors = [];
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && page.errors.push(m.text()));
-  page.on('pageerror', (e) => page.errors.push('PAGEERROR ' + e.message));
+  page.on('pageerror', (e) => page.errors.push('PAGEERROR ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
   await page.goto(URL);
   return page;
 }
-export const ready = (p) => p.waitForFunction(() => window.__slurp?.S.reveal >= 1, null, { timeout: 15000 });
+// Fails in under a second if the page has thrown, rather than sitting out the timeout
+export const ready = async (p) => {
+  for (let t = 0; t < 120; t++) {
+    const e = p.errors.find((x) => x.startsWith('PAGEERROR')); if (e) throw new Error(e);
+    if (await p.evaluate(() => window.__slurp?.S.reveal >= 1)) return;
+    await p.waitForTimeout(100);
+  }
+  throw new Error('intro never finished');
+};
 export const to = async (p, y, wait = 700) => {
   await p.evaluate((y) => window.__slurp.lenis.scrollTo(y, { immediate: true, force: true }), y);
   await p.waitForTimeout(wait);
